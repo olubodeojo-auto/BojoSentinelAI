@@ -2,6 +2,20 @@
 
 MatchSieve is the football research and intelligence platform being developed from the earlier BojoSentinelAI source. The repository preserves the original analysis engines, extractors and provider integrations while the root project establishes a tested, local-first data-ingestion and reporting foundation.
 
+## Current product direction — 28 November 2026
+
+The customer-facing product is being repositioned as **NinetyIQ** (working name; brand clearance pending), a subscription football intelligence and selective research-signal service. MatchSieve remains the research engine and QQR remains private methodology.
+
+- [Customer product specification](docs/NINETYIQ_PRODUCT_SPEC.md)
+- [AI cost and task-credit specification](docs/AI_COST_AND_TASK_CREDIT_SPEC.md)
+- [Customer website prototype](web/ninetyiq-preview.html)
+
+This direction supersedes the older coaching/course interpretation and earlier UK Researcher/Publisher offer hypotheses for the new customer-facing signals product. The earlier funnel research remains useful for customer psychology and conversion principles, but the offers and positioning must be reconciled before launch.
+
+The current prototype is static only. It does not issue real signals, connect the knowledge base or LLM, collect leads, authenticate customers, accept payments or enforce subscriptions. The next planned phase is the licensed research knowledge base and signal-publication contract, followed by auth, approved payments and the bounded AI task router.
+
+**AI cost policy:** do not meter customer access by raw provider tokens or message count. Use an internal USD cost wallet, per-task cost estimates, atomic reservations and post-call settlement. Deterministic lookups should make no paid LLM call. See the AI cost specification before implementing any agent endpoint.
+
 ## Project setup
 
 - **GitHub:** https://github.com/olubodeojo-auto/MatchSieve
