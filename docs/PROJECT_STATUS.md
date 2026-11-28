@@ -27,3 +27,16 @@ Date recorded: 2026-10-20.
 ## Overall assessment
 
 This is a populated and testable engineering foundation, not an empty scaffold. The core research/report workflow is in place and the mobile client has a typed API wiring foundation. It is **not nearly production-ready for public or paid launch** until the blockers above are completed. Codex should audit and wire the remaining items in phases rather than redesign everything or falsely certify it.
+
+
+## NinetyIQ customer platform foundation — 2026-11-28
+
+A new working branch, platform/ninetyiq-customer-platform, contains the first customer-facing platform foundation:
+
+- web/ninetyiq-preview.html: responsive static landing/product prototype with sample UI, mocked assistant, exposure calculator, pass pricing and FAQs.
+- docs/NINETYIQ_PRODUCT_SPEC.md: customer positioning, signal contract, assistant behaviour, funnel and delivery phases.
+- docs/AI_COST_AND_TASK_CREDIT_SPEC.md: cost-based AI task wallet, routing, reservations, settlement, provider strategy and benchmark requirements.
+
+The branch also updates README.md to point to this product direction. This is a design/prototype milestone only. No production backend, authentication, payments, subscription entitlements, live research feed, knowledge base or LLM endpoint has been implemented. No live signal examples are present; the page labels its examples as fictional. The branch has not been merged into main or deployed.
+
+Next phase requested: build the licensed research knowledge base and canonical signal records before connecting the assistant to live customer research. AI cost replay and provider benchmark must precede any customer-facing model access.
