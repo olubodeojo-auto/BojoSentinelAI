@@ -65,14 +65,11 @@
 
         <div class="panel market-panel">
           <div class="panel-title"><span class="step-icon">02</span><div><p class="eyebrow">THEN, THE QUESTION</p><h3>Choose the market</h3></div></div>
-          <div id="marketOptions" class="market-options" role="group" aria-label="Research market">
-            <button class="market-option active" data-market="UNDER_4_5" type="button"><span class="market-check">✓</span><strong>Under 4.5 goals</strong><small>Inspect five-plus-goal risk</small></button>
-            <button class="market-option" data-market="OVER_2_5" type="button"><span class="market-check">✓</span><strong>Over 2.5 goals</strong><small>Evidence for three or more goals</small></button>
-            <button class="market-option" data-market="BTTS" type="button"><span class="market-check">✓</span><strong>Both teams to score</strong><small>Review scoring patterns</small></button>
-            <button class="market-option" data-market="UNDER_3_5" type="button"><span class="market-check">✓</span><strong>Under 3.5 goals</strong><small>Inspect lower-goal outcomes</small></button>
-            <button class="market-option" data-market="DOUBLE_CHANCE" type="button"><span class="market-check">✓</span><strong>Double chance context</strong><small>Review win/draw/loss context</small></button>
-            <button class="market-option" data-market="RESULT_1X2" type="button"><span class="market-check">✓</span><strong>Match result context</strong><small>Review the 1X2 record</small></button>
-            <button class="market-option market-option-wide" data-market="RESEARCH_BRIEF" type="button"><span class="market-check">✓</span><strong>Full contextual brief</strong><small>Form, H2H, source coverage and unknowns</small></button>
+          <div id="marketOptions" class="market-options" role="group" aria-label="Research market"></div>
+          <div id="marketParameters" class="manual-form market-parameters">
+            <label for="marketSelection">Selection</label><select id="marketSelection"><option value="OVER">Over</option><option value="UNDER">Under</option></select>
+            <div id="marketLineWrap"><label for="marketLine">Goal line</label><input id="marketLine" type="number" min="0.5" step="0.5" value="2.5"></div>
+            <div id="marketTeamSideWrap" class="hidden"><label for="marketTeamSide">Team</label><select id="marketTeamSide"><option value="HOME">Home team</option><option value="AWAY">Away team</option></select></div>
           </div>
           <div class="commentary-toggle"><label class="switch-line" for="useOllama"><input type="checkbox" id="useOllama"><span class="switch-ui"></span><span><strong>Plain-English commentary</strong><small>Optional local AI. Never replaces the structured evidence.</small></span></label><span id="ollamaPill" class="tiny-pill">OFF</span></div>
           <button id="researchBtn" class="primary-button" type="button" disabled><span>Generate research report</span><b aria-hidden="true">↗</b></button>
