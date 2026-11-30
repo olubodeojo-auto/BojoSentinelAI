@@ -1,11 +1,8 @@
 'use strict';
 
 const $ = (id) => document.getElementById(id);
-const state = { fixtures: [], selectedFixture: null, selectedMarket: 'UNDER_4_5', filter: 'all', markets: [], latestMarkdown: '', ollamaEnabled: false };
-const marketLabels = {
-  UNDER_4_5: 'Under 4.5 goals', UNDER_3_5: 'Under 3.5 goals', OVER_2_5: 'Over 2.5 goals',
-  BTTS: 'Both teams to score', DOUBLE_CHANCE: 'Double chance context', RESULT_1X2: 'Match result context', RESEARCH_BRIEF: 'Full contextual brief'
-};
+const state = { fixtures: [], selectedFixture: null, selectedMarket: 'MATCH_GOALS', filter: 'all', markets: [], latestMarkdown: '', ollamaEnabled: false };
+const marketLabels = { MATCH_GOALS: 'Over/Under match goals', BTTS: 'Both teams to score', TEAM_GOALS: 'Home/Away team goals' };
 
 async function api(url, options = {}) {
   const opts = { ...options, headers: { ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...(options.headers || {}) } };
@@ -71,6 +68,20 @@ function renderFixtures(query = '') {
     updateSelected();
   }));
 }
+function updateMarketParameters() {
+  const family = state.selectedMarket;
+  const selection = $('marketSelection');
+  if (!selection) return;
+  if (family === 'BTTS') {
+    selection.innerHTML = '<option value="YES">Yes</option><option value="NO">No</option>';
+    $('marketLineWrap').classList.add('hidden');
+    $('marketTeamSideWrap').classList.add('hidden');
+  } else {
+    selection.innerHTML = '<option value="OVER">Over</option><option value="UNDER">Under</option>';
+    $('marketLineWrap').classList.remove('hidden');
+    $('marketTeamSideWrap').classList.toggle('hidden', family !== 'TEAM_GOALS');
+  }
+}
 function renderMarkets(markets) {
   state.markets = Array.isArray(markets) ? markets : [];
   const host = $('marketOptions');
@@ -80,7 +91,9 @@ function renderMarkets(markets) {
   host.querySelectorAll('[data-market]').forEach((button) => button.addEventListener('click', () => {
     state.selectedMarket = button.dataset.market;
     host.querySelectorAll('[data-market]').forEach((b) => { const active = b === button; b.classList.toggle('active', active); b.setAttribute('aria-pressed', String(active)); });
+    updateMarketParameters();
   }));
+  updateMarketParameters();
 }
 function markdownToSafeHtml(markdown) {
   // This is a deliberately small renderer. Escape input before adding formatting tokens.
@@ -159,7 +172,7 @@ async function runResearch() {
   $('reportContent').innerHTML = '<div class="working-state"><span class="spinner"></span><strong>Building the evidence map</strong><p>Reading stored results and source snapshots. Missing data will stay visible.</p></div>';
   $('reportHeading').textContent = `${state.selectedFixture.home_team} vs ${state.selectedFixture.away_team}`;
   try {
-    const result = await api('/api/research', { method: 'POST', body: JSON.stringify({ fixture_id: state.selectedFixture.id, market: state.selectedMarket, ollama: $('useOllama').checked }) });
+    const result = await api('/api/research', { method: 'POST', body: JSON.stringify({ fixture_id: state.selectedFixture.id, market: state.selectedMarket, selection: $('marketSelection').value, line: state.selectedMarket === 'BTTS' ? null : $('marketLine').value, team_side: state.selectedMarket === 'TEAM_GOALS' ? $('marketTeamSide').value : null, ollama: $('useOllama').checked }) });
     renderReport(result);
     await Promise.all([loadStatus(), loadHistory()]);
   } catch (error) {
