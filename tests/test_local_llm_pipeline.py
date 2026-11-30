@@ -60,7 +60,7 @@ class LocalLLMPipelineTests(unittest.TestCase):
     def test_llm_can_downgrade_deterministic_research(self):
         llm = FakeLLM(llm_response(decision="INSUFFICIENT_EVIDENCE"))
         result = MatchSieveAgentPipeline(llm_client=llm).run(
-            good_collection(), self.fixture, "RESULT_1X2"
+            good_collection(), self.fixture, "MATCH_GOALS"
         )
         self.assertEqual(result["pipeline_status"], "insufficient_evidence")
         self.assertEqual(len(llm.received_evidence), 1)
@@ -68,7 +68,7 @@ class LocalLLMPipelineTests(unittest.TestCase):
     def test_llm_cannot_upgrade_deterministic_quality_failure(self):
         llm = FakeLLM(llm_response(decision="RESEARCH_ONLY"))
         result = MatchSieveAgentPipeline(llm_client=llm).run(
-            {"records": []}, self.fixture, "RESULT_1X2"
+            {"records": []}, self.fixture, "MATCH_GOALS"
         )
         self.assertEqual(result["pipeline_status"], "insufficient_evidence")
         self.assertEqual(llm.received_evidence, [])
@@ -76,13 +76,13 @@ class LocalLLMPipelineTests(unittest.TestCase):
     def test_invalid_llm_citations_force_review(self):
         llm = FakeLLM(llm_response(status="review_required"))
         result = MatchSieveAgentPipeline(llm_client=llm).run(
-            good_collection(), self.fixture, "RESULT_1X2"
+            good_collection(), self.fixture, "MATCH_GOALS"
         )
         self.assertEqual(result["pipeline_status"], "review_required")
 
     def test_llm_is_optional(self):
         result = MatchSieveAgentPipeline().run(
-            good_collection(), self.fixture, "RESULT_1X2"
+            good_collection(), self.fixture, "MATCH_GOALS"
         )
         self.assertIsNone(result["llm_analysis"])
         self.assertEqual(result["pipeline_status"], "ready_for_human_review")
