@@ -20,7 +20,7 @@ def build_parser():
     ic=sub.add_parser('import-csv',help='Import fixtures or historical results from CSV'); ic.add_argument('path'); ic.add_argument('--source-key',default='csv_import'); ic.add_argument('--source-url')
     ij=sub.add_parser('import-json',help='Import fixtures/results from JSON'); ij.add_argument('path'); ij.add_argument('--source-key',default='json_import')
     ls=sub.add_parser('fixtures',help='List stored fixtures'); ls.add_argument('--search',default=''); ls.add_argument('--limit',type=int,default=50)
-    rs=sub.add_parser('research',help='Build a QQR evidence report from local stored data'); rs.add_argument('--fixture-id',type=int,required=True); rs.add_argument('--market',choices=list(MARKETS),default='RESEARCH_BRIEF'); rs.add_argument('--ollama',action='store_true')
+    rs=sub.add_parser('research',help='Build a QQR evidence report from local stored data'); rs.add_argument('--fixture-id',type=int,required=True); rs.add_argument('--market',choices=list(MARKETS),default='MATCH_GOALS'); rs.add_argument('--selection',choices=['OVER','UNDER','YES','NO']); rs.add_argument('--line',type=float); rs.add_argument('--team-side',choices=['HOME','AWAY']); rs.add_argument('--ollama',action='store_true')
     pr=sub.add_parser('providers',help='Show source catalogue and enabled status')
     sub.add_parser('collectors',help='Show implemented, configured, and unavailable collectors')
     co=sub.add_parser('collect',help='Fetch selected enabled sources and archive their records'); co.add_argument('--sources',required=True,help='Comma-separated provider keys from collectors'); co.add_argument('--date-from'); co.add_argument('--date-to'); co.add_argument('--competition'); co.add_argument('--league'); co.add_argument('--season'); co.add_argument('--status'); co.add_argument('--cache-ttl',type=int,default=900); co.add_argument('--force-refresh',action='store_true')
@@ -47,7 +47,7 @@ def main():
     if args.command=='import-json': print(json.dumps(import_json(args.path,repo,args.source_key),indent=2,ensure_ascii=False)); return
     if args.command=='fixtures': print(json.dumps(repo.list_fixtures(args.search,args.limit),indent=2,ensure_ascii=False)); return
     if args.command=='research':
-        result=generate_report(args.fixture_id,args.market,repo,args.ollama)
+        result=generate_report(args.fixture_id,args.market,repo,args.ollama,selection=args.selection,line=args.line,team_side=args.team_side)
         print(json.dumps({k:result[k] for k in ('report_id','path','status','llm_used')},indent=2)); return
     if args.command=='providers': print(json.dumps(ProviderManager(repo).catalog(),indent=2)); return
     if args.command=='collectors': print(json.dumps(CollectionCoordinator(repo).catalog(),indent=2,ensure_ascii=False)); return
