@@ -59,6 +59,33 @@ class MatchSieveHttpApiTests(unittest.TestCase):
         with urllib.request.urlopen(self.base + "/app.js", timeout=3) as response:
             self.assertEqual(200, response.status)
 
+    def test_market_catalogue_exposes_only_the_three_goal_families(self):
+        status, markets = self.get_json("/api/markets")
+        self.assertEqual(status, 200)
+        self.assertEqual([item["code"] for item in markets], ["MATCH_GOALS", "BTTS", "TEAM_GOALS"])
+
+    def test_research_route_rejects_out_of_scope_market(self):
+        _, created = self.post_json("/api/fixture", {
+            "competition": "Synthetic Test League",
+            "kickoff_utc": "2026-10-25T15:00:00Z",
+            "home_team": "Synthetic Home FC",
+            "away_team": "Synthetic Away FC",
+            "status": "scheduled",
+            "source_key": "manual_test",
+            "source_ref": "synthetic test only",
+        })
+        request = urllib.request.Request(
+            self.base + "/api/research",
+            data=json.dumps({"fixture_id": created["fixture_id"], "market": "CORNERS"}).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with self.assertRaises(urllib.error.HTTPError) as caught:
+            urllib.request.urlopen(request, timeout=5)
+        self.assertEqual(400, caught.exception.code)
+        payload = json.loads(caught.exception.read().decode("utf-8"))
+        self.assertIn("Unsupported MatchSieve 1.0 market", payload["error"])
+
     def test_funnel_preview_is_served_as_static_design_only(self):
         with urllib.request.urlopen(self.base + "/funnel-preview.html", timeout=3) as response:
             self.assertEqual(200, response.status)
