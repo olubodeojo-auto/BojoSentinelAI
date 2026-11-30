@@ -17,7 +17,7 @@ from .repository import Repository
 
 WEB = ROOT / "web"
 WEB_ASSETS = {"index.html", "app.js", "style.css", "funnel-preview.html"}
-MARKET_ORDER = ["UNDER_4_5", "OVER_2_5", "BTTS", "UNDER_3_5", "DOUBLE_CHANCE", "RESULT_1X2", "RESEARCH_BRIEF"]
+MARKET_ORDER = ["MATCH_GOALS", "BTTS", "TEAM_GOALS"]
 
 
 def mobile_fixture(fixture: dict[str, Any]) -> dict[str, Any]:
@@ -30,8 +30,8 @@ def mobile_fixture(fixture: dict[str, Any]) -> dict[str, Any]:
 def mobile_report_from_evidence(report_id: int, evidence: dict[str, Any], markdown: str = "", path: str | None = None,
                                 llm_used: bool = False, market_code: str | None = None) -> dict[str, Any]:
     fixture = evidence.get("fixture") or {}
-    code = market_code or evidence.get("market_code") or "RESEARCH_BRIEF"
-    market = evidence.get("market") or MARKETS.get(code, MARKETS["RESEARCH_BRIEF"])
+    code = market_code or evidence.get("market_code") or "MATCH_GOALS"
+    market = evidence.get("market") or MARKETS.get(code) or {"label": code.replace("_", " ").title()}
     limited = evidence.get("status", "LIMITED_EVIDENCE") != "READY_FOR_REVIEW"
     supporting = [{"label": "Supporting signal", "detail": text, "direction": "support"}
                   for text in evidence.get("supporting_signals", [])]
@@ -55,6 +55,8 @@ def mobile_report_from_evidence(report_id: int, evidence: dict[str, Any], markdo
         "source_records": list(evidence.get("sources", [])),
         "h2h": list(evidence.get("h2h", [])),
         "history_coverage": evidence.get("history_coverage", {}),
+        "market_analysis": evidence.get("market_analysis", {}),
+        "market_request": evidence.get("market_request", {}),
         "home_form": evidence.get("home_form", {}),
         "away_form": evidence.get("away_form", {}),
         "generated_at_utc": evidence.get("generated_at"),
@@ -79,7 +81,7 @@ def mobile_report_from_record(record: dict[str, Any]) -> dict[str, Any]:
         evidence["fixture"]["status"] = record.get("fixture_status")
     return mobile_report_from_evidence(
         int(record.get("id", 0)), evidence, str(record.get("markdown") or ""),
-        llm_used=bool(record.get("llm_used")), market_code=str(record.get("market_code") or "RESEARCH_BRIEF"),
+        llm_used=bool(record.get("llm_used")), market_code=str(record.get("market_code") or "MATCH_GOALS"),
     )
 
 
@@ -153,7 +155,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(200, [mobile_fixture(row) for row in rows])
                 return
             if path in ("/api/markets", "/api/mobile/markets"):
-                self._send(200, [{"code": code, "label": MARKETS[code]["label"], "question": MARKETS[code]["question"], "metric": MARKETS[code]["metric"]} for code in MARKET_ORDER])
+                self._send(200, [{"code": code, **MARKETS[code]} for code in MARKET_ORDER])
                 return
             if path in ("/api/research/history", "/api/mobile/research/history"):
                 records = self.repo.list_reports(self._limit(query, 20, 100))
@@ -260,7 +262,7 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if path in ("/api/research", "/api/mobile/research"):
                 fixture_id = body.get("fixture_id")
-                market_code = str(body.get("market") or body.get("market_code") or "RESEARCH_BRIEF")
+                market_code = str(body.get("market") or body.get("market_code") or "MATCH_GOALS")
                 if fixture_id is None:
                     raise ValueError("fixture_id is required")
                 try:
@@ -269,7 +271,16 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("fixture_id must be an integer") from exc
                 # AI commentary remains opt-in and only runs if locally configured.
                 use_ollama = bool(body.get("ollama", body.get("include_commentary", False)))
-                result = generate_report(fixture_id, market_code, self.repo, use_ollama)
+                line_value = body.get("line")
+                try:
+                    line_value = float(line_value) if line_value not in (None, "") else None
+                except (TypeError, ValueError) as exc:
+                    raise ValueError("line must be a numeric half-goal value.") from exc
+                result = generate_report(
+                    fixture_id, market_code, self.repo, use_ollama,
+                    selection=body.get("selection"), line=line_value,
+                    team_side=body.get("team_side"),
+                )
                 if path == "/api/mobile/research":
                     self._send(200, mobile_report_from_evidence(result["report_id"], result["report"], result["markdown"], result["path"], result["llm_used"], market_code))
                 else:
