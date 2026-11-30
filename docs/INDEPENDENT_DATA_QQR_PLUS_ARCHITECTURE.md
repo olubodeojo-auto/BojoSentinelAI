@@ -1,92 +1,69 @@
 # MatchSieve 1.0 — Focused Independent Core
 
-Status: active build scope, 2026-11-29  
-Branch: `data-qqr-plus-independent-core`  
-Base: `main`
+Status: active implementation scope, 2026-11-29  
+Branch: `data-qqr-plus-independent-core`
 
-## 1. Locked market scope
+## Locked market scope
 
-MatchSieve 1.0 will build and validate only these three related market families:
+The only supported MatchSieve 1.0 market families are:
+1. Over/Under Match Goals (`MATCH_GOALS`)
+2. Both Teams To Score Yes/No (`BTTS`)
+3. Home/Away Team Goals Over/Under (`TEAM_GOALS`)
 
-| Market | Active decision | Shared data foundation |
-|---|---|---|
-| Over/Under Goals | Build now | Match-level home and away scores |
-| BTTS | Build now | Same match-level home and away scores |
-| Team Goals | Build now | Same scores, interpreted from each team's perspective |
+1X2 and Double Chance are Phase 2. Corners and other match statistics are later-phase work after reliable match-level statistics exist. Player props are later-phase work after appearances, minutes, lineups and event records are dependable. Historical source captures may be retained, but unsupported markets must be rejected by the 1.0 research path.
 
-All other markets are out of scope for the 1.0 analysis and customer-answering pipeline:
-- 1X2 and Double Chance: Phase 2, after outcome-probability modelling and evaluation.
-- Corners and other match statistics: later phase, only when reliable match-level histories and coverage are available.
-- Player props: later phase, after player appearances, minutes, lineups and event records are dependable.
+## Shared data foundation
 
-This is a scope reduction, not a data-destruction instruction. Preserve permitted historical source captures and unknown fields. Do not build, advertise or answer out-of-scope markets as if they were supported.
+The three families share canonical completed-match score records:
+- fixture, competition, season, kickoff and venue;
+- home and away team identities;
+- full-time home and away scores;
+- source snapshot, capture time, source reference and payload hash;
+- conflict and verification metadata.
 
-## 2. Product rule
+The system derives total goals, each team's goals for/against, BTTS, clean sheets, failed-to-score and exact half-goal-line outcomes from those records. Home-team recent history and away-team recent history remain separate samples. H2H remains separate context and is never silently pooled into form.
 
-The deterministic MatchSieve Core is the authority. AI is optional and may help interpret a question or phrase a verified answer. AI must not invent source facts, market availability, calculations, sample sizes or evidence quality. Core ingestion, calculations, QQR and answer policies must work with the LLM switched off.
+## Implemented request path
 
-## 3. Shared data foundation
+The local research path is:
+1. Web UI or CLI submits fixture, market family, selection, line and (for team goals) home/away side.
+2. API/CLI validates the request against the three-family market contract.
+3. Reporting calls the deterministic analytics evidence builder.
+4. The evidence builder reads pasted home/away/H2H histories or repository match results.
+5. The same deterministic goal-market calculator produces historical hits, misses, sample size, and observed hit rate for each relevant team sample.
+6. The report persists structured request parameters, calculation outputs, source provenance, missing information and Markdown.
+7. Saved report history/mobile report serializers return the same calculation evidence.
+8. Optional local AI commentary may explain the structured evidence; it does not calculate or override it.
 
-The first complete data path is based on completed match results:
-- fixture identity, competition, season, kickoff and venue;
-- home team, away team, home score and away score;
-- source identity, source reference/URL, capture timestamp and raw payload hash;
-- result status and data-quality state.
+The calculator deliberately rejects whole-number and quarter-goal lines in this version. Those require explicit push/Asian settlement treatment. It accepts positive half-goal lines such as 0.5, 1.5, 2.5 and 3.5.
 
-From those scores, MatchSieve can deterministically derive:
-- total match goals;
-- goals scored and conceded by each team;
-- BTTS Yes/No;
-- clean sheets and failed-to-score;
-- exact Over/Under line outcomes;
-- home/away venue splits;
-- recent form and head-to-head summaries.
+## Evidence and abstention rules
 
-Averages do not replace match-level records. An exact line hit rate must show its numerator, denominator, date window, sample and missing records. Missing values are not zero.
+- Only match-level score rows feed the calculations.
+- Missing or invalid scores are excluded and counted, never converted to zero.
+- Home and away samples are reported separately; they are not merged into an artificial combined sample.
+- A hit rate is a historical frequency, not a calibrated probability or forecast.
+- H2H is contextual and kept separate.
+- The report remains a draft for human review; source quality, current team news, lineup status and actual market availability still need review.
+- No forced selections or guaranteed-outcome claims.
 
-## 4. Build sequence
+## Out of scope
 
-1. Audit and stabilize fixture/result ingestion and source provenance.
-2. Normalize and validate score records; reject malformed or ambiguous records.
-3. Build one shared score-history query layer for home form, away form, venue splits and H2H without mixing scopes.
-4. Build deterministic calculators for match-goal lines, BTTS and team-goal lines.
-5. Add sample-size, freshness, source-quality, conflict and abstention gates.
-6. Integrate the same calculators into QQR reports, API, CLI and customer question answering.
-7. Add golden fixtures and regression tests for every supported line and edge case.
-8. Run the customer question benchmark against the actual working system; report measured outcomes, not desk estimates.
+- 1X2 and Double Chance: Phase 2.
+- Corners and other match-level statistics: later phase.
+- Player props: later phase.
 
-## 5. Market discovery
+Do not remove archived records solely because their statistics relate to deferred markets. Do not advertise or answer deferred markets as supported.
 
-Discover the actual markets offered for the fixture and source/bookmaker. Store the exact market label, period, line, selection, price, bookmaker, status, source and captured-at time where permitted. A taxonomy is not proof that a bookmaker offers a market. Out-of-scope markets may be archived but must be flagged as out of scope for 1.0.
+## Release gates still outstanding
 
-## 6. QQR requirements
+- Run the full unit and API regression suite in a real checkout/CI environment.
+- Verify the web UI parameter controls and all three API requests end-to-end.
+- Add gold-standard fixtures from real, permitted source captures and reconcile source conflicts.
+- Integrate explicit score-conflict exclusion/reconciliation into every historical calculation.
+- Validate exact supported half-goal lines and edge cases against independently computed expected results.
+- Verify the report/mobile-history round trip.
+- Test customer question answering against the deterministic calculation path.
+- Confirm LLM-off mode and source provenance/abstention under sparse or contradictory data.
 
-For every supported market, the research output must show:
-- the exact market and line being assessed;
-- supporting evidence and counter-evidence;
-- home and away team samples separately;
-- H2H as a separate context, not silently mixed into team form;
-- sample sizes, source provenance, capture time and missingness;
-- relevant venue splits and team news when verified;
-- limitations, uncertainty and a clear abstention when evidence is insufficient.
-
-No forced selections. No guaranteed-win, risk-free or fixed-profit claims.
-
-## 7. Existing implementation boundaries
-
-The repository already has a SQLite archive, source snapshots, field observations, fixture/result retrieval, a manual clipboard importer for home history, away history and H2H, and an analytics module with some goals and BTTS calculations. Those pieces are foundations, not proof that the full three-market pipeline is complete.
-
-The market registry/readiness service is an additive component until it is integrated into the actual research, reporting and customer-answer paths. Do not describe it as fully wired or production-ready. Supabase and Cloudflare infrastructure are not assumed to be configured by this branch.
-
-## 8. Release gates
-
-MatchSieve 1.0 is not complete until:
-- score imports are validated, idempotent and source-attributed;
-- home, away, venue and H2H histories remain correctly separated;
-- all three market families calculate exact lines from match-level records;
-- every displayed number has reproducible inputs and sample size;
-- missing, stale, conflicting and insufficient data are visible;
-- the QQR and customer answer paths use the same deterministic calculations;
-- model-off mode works;
-- golden tests and the full regression suite pass;
-- out-of-scope markets are explicitly declined rather than guessed.
+This feature branch is not a production release. No production branch or live deployment is changed by this work.
