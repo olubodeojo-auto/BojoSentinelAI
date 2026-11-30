@@ -3,7 +3,7 @@ from statistics import mean
 from typing import Any
 from .repository import Repository
 
-MARKETS={
+LEGACY_MARKETS={
     "UNDER_4_5":{"label":"Under 4.5 Goals","question":"How often do recent results stay below five total goals?","metric":"total goals <= 4; specifically inspect five-or-more-goal results"},
     "UNDER_3_5":{"label":"Under 3.5 Goals","question":"How often do recent results finish with three or fewer total goals?","metric":"total goals <= 3"},
     "OVER_2_5":{"label":"Over 2.5 Goals","question":"How often do recent results produce at least three total goals?","metric":"total goals >= 3"},
@@ -12,6 +12,122 @@ MARKETS={
     "RESULT_1X2":{"label":"Match Result (1X2)","question":"Review recent result distribution and context.","metric":"W/D/L distribution in recent results"},
     "RESEARCH_BRIEF":{"label":"General Research Brief","question":"What is known, what supports each side, and what is missing?","metric":"balanced contextual evidence"},
 }
+
+
+
+# MatchSieve 1.0 exposes exactly these three market families.
+MARKETS = {
+    "MATCH_GOALS": {"label": "Over/Under Match Goals", "question": "How often do recent matches clear or stay below the requested total-goals line?", "metric": "match total goals", "selections": ["OVER", "UNDER"], "requires_line": True},
+    "BTTS": {"label": "Both Teams To Score", "question": "How often have both teams scored in the same match?", "metric": "both teams score", "selections": ["YES", "NO"], "requires_line": False},
+    "TEAM_GOALS": {"label": "Home/Away Team Goals", "question": "How often does the selected team score above or below its requested team-goals line?", "metric": "selected team's goals", "selections": ["OVER", "UNDER"], "requires_line": True, "team_sides": ["HOME", "AWAY"]},
+}
+
+LEGACY_MARKET_REQUESTS = {
+    "UNDER_4_5": ("MATCH_GOALS", "UNDER", 4.5, None),
+    "UNDER_3_5": ("MATCH_GOALS", "UNDER", 3.5, None),
+    "OVER_2_5": ("MATCH_GOALS", "OVER", 2.5, None),
+}
+
+
+def resolve_market_request(market_code, selection=None, line=None, team_side=None):
+    code = str(market_code or "").strip().upper()
+    if code in LEGACY_MARKET_REQUESTS:
+        family, default_selection, default_line, default_side = LEGACY_MARKET_REQUESTS[code]
+        code = family
+        selection = selection or default_selection
+        line = line if line is not None else default_line
+        team_side = team_side or default_side
+    if code not in MARKETS:
+        raise ValueError("Unsupported MatchSieve 1.0 market. Choose MATCH_GOALS, BTTS or TEAM_GOALS.")
+    selection = str(selection or ("YES" if code == "BTTS" else "")).strip().upper()
+    if selection not in MARKETS[code]["selections"]:
+        raise ValueError(f"{code} selection must be one of: {', '.join(MARKETS[code]['selections'])}")
+    if code == "BTTS":
+        if line is not None or team_side is not None:
+            raise ValueError("BTTS uses YES/NO and does not accept a line or team side.")
+    else:
+        if line is None or isinstance(line, bool):
+            raise ValueError(f"{code} requires a positive half-goal line such as 1.5 or 2.5.")
+        try:
+            line = float(line)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("Goal line must be numeric.") from exc
+        if line <= 0 or not (line * 2).is_integer() or line.is_integer():
+            raise ValueError("Only positive half-goal lines are supported; whole and quarter lines are not supported yet.")
+        if code == "TEAM_GOALS":
+            team_side = str(team_side or "").strip().upper()
+            if team_side not in {"HOME", "AWAY"}:
+                raise ValueError("TEAM_GOALS requires team_side HOME or AWAY.")
+        elif team_side is not None:
+            raise ValueError("team_side is only valid for TEAM_GOALS.")
+    return {"market_code": code, "selection": selection, "line": line, "team_side": team_side}
+
+
+def _calculator_rows(summary):
+    return [{"home_score": int(row["goals_for"]), "away_score": int(row["goals_against"])}
+            for row in summary.get("matches", [])
+            if row.get("goals_for") is not None and row.get("goals_against") is not None]
+
+
+def build_evidence(repo, fixture_id, market_code, sample_size=10, *, selection=None, line=None, team_side=None):
+    from .goal_markets import calculate_goal_market
+
+    request = resolve_market_request(market_code, selection, line, team_side)
+    family = request["market_code"]
+    # Reuse the existing, source-attributed history loader. The legacy market
+    # only selects the contextual signal branch; all displayed calculations
+    # below are made by the shared deterministic calculator.
+    context_code = "BTTS" if family == "BTTS" or family == "TEAM_GOALS" else (
+        "UNDER_4_5" if request["selection"] == "UNDER" else "OVER_2_5"
+    )
+    evidence = _build_legacy_evidence(repo, fixture_id, context_code, sample_size)
+    home, away = evidence["home_form"], evidence["away_form"]
+    analysis, supporting, counter = {}, [], []
+    for summary, side in ((home, "HOME"), (away, "AWAY")):
+        if family == "TEAM_GOALS" and side != request["team_side"]:
+            continue
+        rows = _calculator_rows(summary)
+        if family == "BTTS":
+            calc = calculate_goal_market(rows, market="BTTS", selection=request["selection"])
+        elif family == "TEAM_GOALS":
+            calc = calculate_goal_market(rows, market="TEAM_GOALS", selection=request["selection"],
+                                         line=request["line"], team_side="HOME")
+        else:
+            calc = calculate_goal_market(rows, market="MATCH_GOALS", selection=request["selection"],
+                                         line=request["line"])
+        analysis[side.lower()] = {"label": f"{summary['team']} recent matches", **calc}
+        if calc["sample_size"]:
+            supporting.append(f"{summary['team']}: {calc['hits']}/{calc['sample_size']} recent matches met the requested {request['selection']} criteria.")
+            counter.append(f"{summary['team']}: {calc['misses']}/{calc['sample_size']} recent matches did not meet the requested criteria.")
+        else:
+            evidence["missing_information"].append(f"No valid score history is available for {summary['team']} for this calculation.")
+    if family == "TEAM_GOALS":
+        analysis["selected_team"] = analysis.pop(request["team_side"].lower(), {})
+    if family == "MATCH_GOALS" and request["selection"] == "UNDER" and request["line"] == 4.5:
+        for summary in (home, away):
+            if summary["five_plus_goals_count"]:
+                counter.append(f"{summary['team']}: {summary['five_plus_goals_count']} of {summary['sample_size']} available prior matches had 5+ total goals.")
+    evidence["market_code"] = family
+    evidence["market_request"] = request
+    evidence["market_analysis"] = analysis
+    evidence["market"] = {
+        **MARKETS[family], "family": family, **request,
+        "label": (
+            f"{'Home' if request['team_side'] == 'HOME' else 'Away'} team goals {request['selection']} {request['line']}"
+            if family == "TEAM_GOALS" else
+            f"Match goals {request['selection']} {request['line']}" if family == "MATCH_GOALS" else
+            f"BTTS {request['selection']}"
+        ),
+    }
+    evidence["supporting_signals"] = supporting or ["No market-specific supporting calculation could be produced from valid stored score records."]
+    evidence["counter_signals"] = counter or ["No market-specific counter-calculation could be produced from valid stored score records."]
+    evidence["method_note"] = (
+        "Market hit counts are historical frequencies calculated from match-level scores, not calibrated forecasts or probabilities. "
+        "Home-team and away-team histories remain separate samples; H2H is separate context and is not pooled into form. "
+        "Missing or invalid score rows are excluded, never converted to zero. Current team news, source quality and actual market availability still require human review."
+    )
+    return evidence
+
 
 
 def _summary(results: list[dict[str, Any]], team: str) -> dict[str, Any]:
@@ -63,8 +179,8 @@ def _h2h_from_section(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
         "competition": row["competition"], "home_score": row["home_score"], "away_score": row["away_score"],
     } for row in records]
 
-def build_evidence(repo: Repository, fixture_id: int, market_code: str, sample_size: int=10) -> dict[str, Any]:
-    if market_code not in MARKETS: raise ValueError(f"Unknown market {market_code}. Choose one of: {', '.join(MARKETS)}")
+def _build_legacy_evidence(repo: Repository, fixture_id: int, market_code: str, sample_size: int=10) -> dict[str, Any]:
+    if market_code not in LEGACY_MARKETS: raise ValueError(f"Unknown legacy context market {market_code}.")
     fixture=repo.get_fixture(fixture_id)
     if not fixture: raise ValueError(f"Fixture ID {fixture_id} not found")
     kickoff=fixture['kickoff_utc']
@@ -109,7 +225,7 @@ def build_evidence(repo: Repository, fixture_id: int, market_code: str, sample_s
     if home['sample_size']>=5 and away['sample_size']>=5 and sources:
         status="READY_FOR_REVIEW"
     else: status="LIMITED_EVIDENCE"
-    market=MARKETS[market_code]
+    market=LEGACY_MARKETS[market_code]
     supportive=[]; counter=[]
     if market_code.startswith("UNDER_"):
         threshold=4 if market_code=="UNDER_4_5" else 3
