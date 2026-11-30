@@ -1,7 +1,7 @@
 from __future__ import annotations
 from typing import Any
 
-ALLOWED_MARKETS = {"RESULT_1X2","DOUBLE_CHANCE","DRAW_NO_BET","OVER_UNDER_MATCH_GOALS","OVER_UNDER_TEAM_GOALS"}
+ALLOWED_MARKETS = {"MATCH_GOALS", "BTTS", "TEAM_GOALS"}
 
 class QQRResearchAgent:
     """Synthesises traceable evidence for a requested market; never displays probabilities."""
