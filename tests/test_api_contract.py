@@ -25,29 +25,27 @@ class MatchSieveMobileContractTests(unittest.TestCase):
         self.temp.cleanup()
 
     def test_market_catalogue_contains_documented_codes(self):
-        self.assertIn("UNDER_4_5", MARKETS)
-        self.assertIn("BTTS", MARKETS)
-        self.assertIn("RESEARCH_BRIEF", MARKETS)
+        self.assertEqual(list(MARKETS), ["MATCH_GOALS", "BTTS", "TEAM_GOALS"])
 
     def test_mobile_report_serialization_has_required_customer_fields(self):
         with patch("matchsieve.kb_writer.refresh_indexes", return_value={}):
-            generated = generate_report(self.fixture_id, "UNDER_4_5", repo=self.repo, use_ollama=False)
+            generated = generate_report(self.fixture_id, "MATCH_GOALS", repo=self.repo, use_ollama=False, selection="UNDER", line=4.5)
         report = mobile_report_from_evidence(
             generated["report_id"], generated["report"], generated["markdown"],
-            generated["path"], generated["llm_used"], "UNDER_4_5",
+            generated["path"], generated["llm_used"], "MATCH_GOALS",
         )
         for key in ("id", "report_id", "fixture", "market_code", "market_label", "status",
                     "summary", "supporting_evidence", "counter_evidence", "missing_data",
                     "source_records", "generated_at_utc", "markdown", "method_note"):
             self.assertIn(key, report)
         self.assertEqual(report["fixture"]["id"], self.fixture_id)
-        self.assertEqual(report["market_code"], "UNDER_4_5")
+        self.assertEqual(report["market_code"], "MATCH_GOALS")
         self.assertEqual(report["status"], "LIMITED_EVIDENCE")
         self.assertGreater(len(report["markdown"]), 100)
 
     def test_history_record_round_trip_preserves_report_identity(self):
         with patch("matchsieve.kb_writer.refresh_indexes", return_value={}):
-            generated = generate_report(self.fixture_id, "RESEARCH_BRIEF", repo=self.repo, use_ollama=False)
+            generated = generate_report(self.fixture_id, "MATCH_GOALS", repo=self.repo, use_ollama=False, selection="OVER", line=2.5)
         rows = self.repo.list_reports(10)
         self.assertEqual(len(rows), 1)
         detail = self.repo.get_report(generated["report_id"])
@@ -55,7 +53,7 @@ class MatchSieveMobileContractTests(unittest.TestCase):
         mobile = mobile_report_from_record(detail)
         self.assertEqual(mobile["id"], generated["report_id"])
         self.assertEqual(mobile["fixture"]["home_team"], "Evidence United")
-        self.assertEqual(mobile["market_code"], "RESEARCH_BRIEF")
+        self.assertEqual(mobile["market_code"], "MATCH_GOALS")
 
 
 if __name__ == "__main__":
